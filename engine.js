@@ -329,6 +329,59 @@ const Stow = (() => {
     );
     return true;
   }
-  return { solve, verify, clean, cleanSpace, rotations, product };
+  // Each trip starts with a fresh space. Solve only the remaining pieces,
+  // then map their local copy numbers back to the original inventory.
+  function trips(plan, deep = false) {
+    const p = clean(plan),
+      dims = p.space.dims.map(mm),
+      cap = grams(p.space.limit);
+    const loads = [],
+      excluded = [];
+    let pending = expand(p),
+      volume = 0,
+      mass = 0;
+    while (pending.length) {
+      const rows = p.items
+        .map((t, type) => ({
+          t,
+          type,
+          units: pending.filter((u) => u.type === type).sort((a, b) => a.copy - b.copy),
+        }))
+        .filter((r) => r.units.length);
+      const remaining = { ...p, items: rows.map(({ t, units }) => ({ ...t, qty: units.length })) };
+      const result = solve(remaining, deep);
+      if (!result.boxes.length) {
+        for (const unit of pending) {
+          const heavy = cap > 0 && unit.mass > cap;
+          const large = !unit.options.some((d) => d.every((v, i) => v <= dims[i]));
+          requireValid(heavy || large, 'No progress packing a feasible item');
+          excluded.push({
+            type: unit.type,
+            copy: unit.copy,
+            id: unit.id,
+            reason: large ? 'Too large' : 'Over weight limit',
+          });
+        }
+        break;
+      }
+      const loaded = new Set();
+      const boxes = result.boxes.map((b) => {
+        const { id, type, copy } = rows[b.type].units[b.copy - 1];
+        loaded.add(id);
+        return { ...b, id, type, copy };
+      });
+      pending = pending.filter((u) => !loaded.has(u.id));
+      const load = { ...result, boxes, left: pending.map(({ id, type, copy }) => ({ id, type, copy })) };
+      // Verify the original IDs, support and mass again after remapping.
+      const ids = new Set(boxes.map((b) => b.id));
+      verify(p, { ...load, left: expand(p).filter((u) => !ids.has(u.id)) });
+      loads.push(load);
+      volume += result.volume;
+      mass += result.weight;
+    }
+    const lowerBound = Math.max(Math.ceil(volume / product(dims)), cap ? Math.ceil(mass / cap) : 0);
+    return { loads, excluded, lowerBound };
+  }
+  return { solve, verify, clean, cleanSpace, rotations, product, trips };
 })();
 if (typeof module !== 'undefined') module.exports = Stow;

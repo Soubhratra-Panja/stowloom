@@ -270,6 +270,70 @@ h2 {
 }
 .bin {
   width: 68px;
+  fill: none;
+}
+.multi {
+  margin: 0 14px 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff6e9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #894819;
+  font-size: 13px;
+}
+.multi button {
+  color: #864216;
+  border-color: #eccdab;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+dialog.journeys {
+  width: min(680px, 95vw);
+}
+.trip-view {
+  border-radius: 12px;
+  background: #f3f6fc;
+  width: 100%;
+  height: clamp(215px, 32vh, 345px);
+  display: block;
+}
+.trip-list {
+  max-height: 185px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.trip-list .option {
+  margin: 0;
+}
+.load-select {
+  min-width: 0;
+  flex: 1;
+}
+#fields .load-select select {
+  padding-inline: 5px;
+}
+@media (max-width: 460px) {
+  .multi {
+    margin-inline: 8px;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .journeys {
+    padding: 13px;
+  }
+  .journeys .row {
+    gap: 5px;
+  }
+  .journeys #actions button {
+    padding-inline: 8px;
+  }
+  .trip-list .option {
+    font-size: 12px;
+  }
 }
 b,
 .report-name,
@@ -425,7 +489,7 @@ td,
 #scene {
   display: block;
   width: 100%;
-  height: clamp(330px, 46vh, 585px);
+  height: clamp(354px, 49vh, 585px);
   cursor: grab;
   touch-action: none;
   outline-offset: -4px;

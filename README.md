@@ -9,7 +9,7 @@
 ## Try it in a minute
 
 1. Open **Examples → Studio move**. The layout fits 20 pieces, weighs 125 kg and uses 64.2% of the cargo bay.
-2. Choose **Trunk** under **Compare spaces**. Inspect **Unpacked** to see which pieces the search left out.
+2. Choose **Trunk** under **Compare spaces**. The first load takes 11 pieces. Choose **Plan all trips** to see separate 3D layouts for the rest and export one CSV of all the loading steps.
 3. Use **Undo**, then press **Play**. Drag the scene, tap a box or select a row in **Packing order** to check the dimensions and coordinates at that step.
 4. Try your own measurements under **Edit space**. Select an item to keep it upright, fix its orientation or leave its top clear.
 
@@ -41,6 +41,7 @@ Use `any`, `upright` or `fixed`. Dimensions range from 0.1 to 2,000 cm in increm
 - A separate validator checks each placement in sequence. It tests permitted rotations, box counts, space boundaries, collisions, straight-down insertion, full contact area and the total mass limit before displaying the result.
 - [scene.js](scene.js) projects the same coordinates onto Canvas, sorts visible surfaces and tests pointer hits against polygons. [worker.js](worker.js) handles the active search on the hosted site, with a main-thread fallback for local files.
 - Coordinates use the back-left floor corner as the origin. In the front view X points right, Y toward you and Z up.
+- For multiple trips, the planner fills the same space repeatedly, keeping each original piece number. It separates items that are too big or too heavy on their own. It also divides the transportable volume and weight by the matching capacity limits and rounds each result up. The larger of these is a lower bound on trips. Meeting that bound proves the trip count is minimal for those pieces under the model.
 
 **Limits.** The solver uses a heuristic. A missed placement does not prove that a load is impossible. It models rectangular boxes with full, level support and access from above. Real openings, rounded walls, compression, padding, handling space, load distribution and restraints require separate checks.
 

@@ -175,3 +175,49 @@ test('fixed seed packing audit across 70 mixed inventories', () => {
     }
   }
 });
+test('trips preserve original piece IDs and validate every position', () => {
+  const { trips } = require('./engine');
+  for (const sample of Plans.examples) {
+    for (const space of Plans.presets) {
+      const p = { ...sample, space };
+      const { loads, excluded, lowerBound } = trips(p);
+      const pieces = loads.flatMap((l) => l.boxes).concat(excluded);
+      assert.ok(loads.length >= lowerBound);
+      assert.equal(
+        pieces.length,
+        p.items.reduce((sum, t) => sum + t.qty, 0),
+      );
+      assert.equal(new Set(pieces.map((u) => u.id)).size, pieces.length);
+      for (const load of loads) {
+        assert.ok(load.boxes.length);
+        const ids = new Set(load.boxes.map((b) => b.id));
+        assert.ok(verify(p, { ...load, left: pieces.filter((b) => !ids.has(b.id)) }));
+      }
+    }
+  }
+});
+test('trip planner separates unschedulable items and respects mass bounds', () => {
+  const { trips } = require('./engine');
+  const p = plan([50, 50, 50], [cube(7), cube(1, { dims: [60, 10, 10] }), cube(1, { kg: 4 })], 3);
+  const answer = trips(p, true);
+  assert.deepEqual(
+    answer.loads.map((l) => l.boxes.length),
+    [3, 3, 1],
+  );
+  assert.equal(answer.lowerBound, 3);
+  assert.deepEqual(answer.excluded.map((b) => b.reason).sort(), ['Over weight limit', 'Too large']);
+  const csv = Plans.manifest(p, answer).split('\r\n');
+  assert.equal(csv.length, 10);
+  assert.ok(csv.every((row) => row.split(',').length === 14));
+  assert.match(csv[7], /^3,1,"Box",7,/);
+});
+test('trip planner terminates for empty, impossible and one-piece-per-load plans', () => {
+  const { trips } = require('./engine');
+  assert.deepEqual(trips(plan([1, 1, 1], [])), { loads: [], excluded: [], lowerBound: 0 });
+  const impossible = trips(plan([1, 1, 1], [cube(2)]));
+  assert.equal(impossible.loads.length, 0);
+  assert.equal(impossible.excluded.length, 2);
+  const exact = trips(plan([10, 10, 10], [cube(8)]));
+  assert.equal(exact.loads.length, 8);
+  assert.equal(exact.lowerBound, 8);
+});

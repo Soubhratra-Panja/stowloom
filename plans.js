@@ -164,6 +164,34 @@ const Plans = (() => {
       deep: !!depth,
     };
   }
-  return { presets, examples, csv, parseCSV, encode, decode };
+  function manifest(plan, { loads, excluded }) {
+    const rows = [
+      'trip,step,item,copy,length_cm,width_cm,height_cm,x_cm,y_cm,z_cm,kg,orientation,nothing_on_top,status',
+    ];
+    function append(b, trip, step) {
+      const item = plan.items[b.type];
+      const name = quote(/^[=+\-@]/.test(item.name) ? "'" + item.name : item.name);
+      const size = trip ? [b.l / 10, b.w / 10, b.h / 10] : item.dims;
+      const pos = trip ? [b.x / 10, b.y / 10, b.z / 10] : ['', '', ''];
+      rows.push(
+        [
+          trip,
+          step,
+          name,
+          b.copy,
+          ...size,
+          ...pos,
+          item.kg,
+          item.mode,
+          item.top,
+          b.reason || 'Packed',
+        ].join(','),
+      );
+    }
+    loads.forEach((s, i) => s.boxes.forEach((b, j) => append(b, i + 1, j + 1)));
+    excluded.forEach((b) => append(b, '', ''));
+    return rows.join('\r\n');
+  }
+  return { presets, examples, csv, parseCSV, encode, decode, manifest };
 })();
 if (typeof module !== 'undefined') module.exports = Plans;

@@ -182,6 +182,7 @@
   }
   function refresh() {
     stop();
+    $('multi').hidden = true;
     if (worker) worker.terminate();
     worker = null;
     inventory();
@@ -230,7 +231,7 @@
     }
     if (location.protocol.startsWith('http') && !document.documentElement.hasAttribute('data-offline')) {
       try {
-        worker = new Worker('worker.js');
+        worker = new Worker('worker.js?v=2');
         worker.onmessage = (e) => complete(e.data);
         worker.onerror = local;
         worker.postMessage(request);
@@ -247,6 +248,11 @@
     $('fit').textContent = n + ' / ' + total;
     $('score').textContent = !total ? 'Empty space' : diff ? diff + ' left out' : '✓ All items fit';
     $('score').classList.toggle('warn', diff > 0);
+    $('multi').hidden = !diff;
+    $('trip-message').textContent = n
+      ? diff + ' pieces left after this load.'
+      : 'Check which pieces need a larger space.';
+    if (diff === 1 && n) $('trip-message').textContent = '1 piece left after this load.';
     $('volume').textContent = pct(result);
     $('weight').textContent = fmt(result.weight / 1000) + ' kg';
     $('mass').textContent = limit
@@ -556,6 +562,7 @@
   }
   $('close').onclick = close;
   function openForm(title, html = '', fn, save = 'Save') {
+    modal.classList.remove('journeys');
     stop();
     stepUI();
     draw();
@@ -805,6 +812,160 @@
       else notice('Image export failed. Try printing instead.');
     });
   }
+  function loadPlanner() {
+    const snapshot = state,
+      plan = p();
+    let task = null,
+      observer = null,
+      closed = false;
+    openForm('Plan all trips', '<p>Checking the remaining inventory…</p>');
+    modal.classList.add('journeys');
+    modal.addEventListener(
+      'close',
+      () => {
+        closed = true;
+        task?.terminate();
+        observer?.disconnect();
+      },
+      { once: true },
+    );
+    function populate({ solution, error }) {
+      task?.terminate();
+      if (closed || !modal.open || snapshot !== state) return;
+      if (error) {
+        fields.replaceChildren(el('p', error));
+        return;
+      }
+      const { loads, lowerBound, excluded } = solution;
+      const packed = count(plan) - excluded.length;
+      const n = loads.length;
+      const main =
+        n + ' trip' + (n === 1 ? '' : 's') + ' · ' + packed + ' of ' + count(plan) + ' pieces';
+      $('heading').textContent = main;
+      const bound =
+        n === lowerBound
+          ? 'This reaches the volume and weight lower bound.'
+          : 'Volume and weight require at least ' +
+            lowerBound +
+            ' trips. A tighter layout may be possible.';
+      fields.replaceChildren(
+        el('p', plan.space.name + ' · ' + dims(plan.space.dims) + (n ? ' · ' + bound : '')),
+      );
+      if (excluded.length) {
+        const note = el('div', null, 'warn');
+        note.append(el('b', 'Cannot fit even in an empty space'));
+        plan.items.forEach((t, type) => {
+          const items = excluded.filter((b) => b.type === type);
+          if (items.length) line(note, items.length + ' × ' + t.name + ' · ' + items[0].reason);
+        });
+        fields.append(note);
+      }
+      actions.append(
+        button('Close', close),
+        button(
+          'Download trip CSV',
+          () => {
+            download(new Blob([Plans.manifest(plan, solution)], { type: 'text/csv' }), 'trips.csv');
+          },
+          'primary',
+        ),
+      );
+      if (!n) return;
+      const row = el('div', null, 'row'),
+        picker = el('select'),
+        label = el('div', null, 'load-select');
+      picker.setAttribute('aria-label', 'Choose trip');
+      loads.forEach((load, i) =>
+        picker.add(
+          new Option(
+            'Trip ' + (i + 1) + ' · ' + load.boxes.length + ' pcs · ' + fmt(load.weight / 1000) + ' kg',
+            i,
+          ),
+        ),
+      );
+      const prev = button('‹', () => show(+picker.value - 1)),
+        next = button('›', () => show(+picker.value + 1));
+      prev.setAttribute('aria-label', 'Previous trip');
+      next.setAttribute('aria-label', 'Next trip');
+      label.append(picker);
+      row.append(prev, label, next);
+      const graphic = el('canvas', null, 'trip-view'),
+        list = el('div', null, 'trip-list');
+      graphic.setAttribute('role', 'img');
+      graphic.setAttribute('aria-label', 'Layout for the selected trip');
+      fields.append(
+        row,
+        graphic,
+        el('p', 'Select a step to see the stack so far. Select it again to see the full trip.'),
+        list,
+      );
+      let chosen = null;
+      function render() {
+        const load = loads[+picker.value],
+          w = graphic.clientWidth,
+          h = graphic.clientHeight;
+        if (w < 80 || h < 90) return;
+        graphic.width = 2 * w;
+        graphic.height = 2 * h;
+        const context = graphic.getContext('2d');
+        context.scale(2, 2);
+        Scene.draw(context, w, h, load, {
+          ...initial(),
+          step: chosen == null ? load.boxes.length : chosen + 1,
+          selected: load.boxes[chosen]?.id,
+        });
+      }
+      function show(i) {
+        picker.value = i;
+        prev.disabled = i === 0;
+        next.disabled = i === n - 1;
+        chosen = null;
+        list.replaceChildren();
+        list.scrollTop = 0;
+        loads[i].boxes.forEach((box, j) => {
+          const t = plan.items[box.type];
+          const btn = option(
+            j + 1 + '. ' + t.name + ' (' + box.copy + '/' + t.qty + ') · ' + size(box),
+            ['X / Y / Z · ' + pos(box), fmt(t.kg) + ' kg', rules(t)].filter(Boolean).join(' · '),
+            () => {
+              chosen = chosen === j ? null : j;
+              [...list.children].forEach((node, k) => node.classList.toggle('active', chosen === k));
+              render();
+            },
+          );
+          btn.prepend(cube(box.type));
+          list.append(btn);
+        });
+        render();
+      }
+      picker.onchange = () => show(+picker.value);
+      observer = new ResizeObserver(render);
+      observer.observe(graphic);
+      show(0);
+    }
+    function local() {
+      if (closed) return;
+      let solution;
+      try {
+        solution = Stow.trips(plan, state.deep);
+      } catch (e) {
+        populate({ error: e.message });
+        return;
+      }
+      populate({ solution });
+    }
+    if (location.protocol.startsWith('http') && !document.documentElement.hasAttribute('data-offline')) {
+      try {
+        task = new Worker('worker.js?v=2');
+        task.onmessage = (e) => populate(e.data);
+        task.onerror = local;
+        task.postMessage({ ...state, multiple: true });
+        return;
+      } catch {}
+    }
+    setTimeout(local, 0);
+  }
+  $('trips').onclick = loadPlanner;
   function printPlan() {
     close();
     const prev = { ...view },

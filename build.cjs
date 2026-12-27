@@ -9,11 +9,11 @@ let html = read('index.html')
     'data:image/svg+xml;base64,' + Buffer.from(read('mark.svg')).toString('base64'),
   )
   .replace(
-    /<link rel="stylesheet" href="style.css"\s*\/?>/,
+    /<link rel="stylesheet" href="style\.css(?:\?v=\d+)?"\s*\/?>/,
     () => '<style>' + read('style.css') + '</style>',
   )
   .replace(
-    /<script src="([a-z]+\.js)"><\/script>/g,
+    /<script src="([a-z]+\.js)(?:\?v=\d+)?"><\/script>/g,
     (_, name) => '<script>' + read(name).replace(/<\/script/gi, '<\\/script') + '</script>',
   );
 if (
