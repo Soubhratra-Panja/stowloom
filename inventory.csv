@@ -1,0 +1,7 @@
+name,length_cm,width_cm,height_cm,kg,qty,orientation,nothing_on_top
+"Book crates",40,30,25,9,6,upright,false
+"Clothes",60,40,38,6,4,any,false
+"Kitchenware",50,40,35,8,3,upright,false
+"Shoe boxes",35,25,18,1.5,4,any,false
+"Speakers",34,34,50,7,2,upright,false
+"Desk lamp",58,30,24,3,1,upright,true

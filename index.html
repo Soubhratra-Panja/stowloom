@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#233fe2" />
+    <meta
+      name="description"
+      content="See whether your boxes fit, compare spaces and share a step-by-step 3D packing plan. Runs locally without an account."
+    />
+    <meta property="og:image" content="https://soubhratra-panja.github.io/stowloom/preview.jpg" />
+    <meta property="og:title" content="Stowloom · Will it fit?" />
+    <meta
+      property="og:description"
+      content="Compare spaces, rotate your load and replay a 3D packing plan."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Stowloom · 3D packing planner</title>
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="cube" viewBox="0 0 24 24">
+          <path fill="currentColor" stroke="none" d="M12 1 23 6.8V18L12 23 1 18V6.8Z" />
+          <path fill="#fff" fill-opacity=".35" stroke="none" d="M12 1 23 6.8 12 12 1 6.8Z" />
+          <path fill="#000" fill-opacity=".16" stroke="none" d="M23 6.8V18L12 23V12Z" />
+          <path d="m6 4 11 5v4" stroke="#fff" stroke-opacity=".7" />
+        </symbol>
+        <symbol id="pen" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" /></symbol>
+        <symbol id="share-icon" viewBox="0 0 24 24">
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <circle cx="5" cy="12" r="3" />
+          <path d="m8 10.5 7-4m-7 7 7 4" />
+        </symbol>
+        <symbol id="expand-icon" viewBox="0 0 24 24">
+          <path d="m2 6 10-5 10 5-10 5zm0 6 10 5 10-5M2 17l10 5 10-5" />
+        </symbol>
+        <symbol id="undo-icon" viewBox="0 0 24 24">
+          <path d="M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2" />
+        </symbol>
+        <symbol id="tray" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6" /></symbol>
+        <symbol id="fit-icon" viewBox="0 0 24 24">
+          <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <nav class="wrap">
+        <a
+          class="brand"
+          href="https://github.com/Soubhratra-Panja/stowloom"
+          target="_blank"
+          rel="noopener"
+          ><img src="mark.svg" alt="" width="34" height="34" /> Stowloom</a
+        >
+        <span class="tagline">3D packing planner</span>
+        <div class="spacer"></div>
+        <button class="quiet" id="help">How it works</button>
+        <button class="quiet" id="examples">Examples</button>
+        <button id="files">
+          <svg><use href="#tray" /></svg> File
+        </button>
+        <button class="primary" id="share">
+          <svg><use href="#share-icon" /></svg> Share
+        </button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="bar">
+        <div class="name-block">
+          <button class="title" id="rename" title="Rename plan">
+            <span id="project"></span><svg><use href="#pen" /></svg></button
+          ><span id="saved"></span>
+        </div>
+        <div class="history">
+          <button id="undo" title="Undo" aria-label="Undo">
+            <svg><use href="#undo-icon" /></svg></button
+          ><button id="redo" title="Redo" aria-label="Redo">
+            <svg><use href="#undo-icon" /></svg>
+          </button>
+        </div>
+        <div class="spacer"></div>
+        <label class="goal"
+          >Prioritize<select id="goal" aria-label="Packing priority">
+            <option value="count">Most items</option>
+            <option value="volume">Most volume</option>
+          </select></label
+        >
+        <button id="deep" class="ink" title="Search more placement combinations">
+          ✧ &nbsp; Deep optimize
+        </button>
+      </div>
+      <p id="notice" role="status" hidden></p>
+      <div class="grid">
+        <aside>
+          <section class="card compartment">
+            <div class="row">
+              <h2>Space</h2>
+              <button class="text" id="space-edit">Edit space</button>
+            </div>
+            <div class="space-info">
+              <svg class="bin" viewBox="0 0 72 52" aria-hidden="true">
+                <path d="m6 14 23-10 36 10v24L42 49 6 38Z" stroke="#4062d4" fill="#e6edff" />
+                <path d="m6 14 36 11 23-11M42 25v24" stroke="#4062d4" />
+                <path d="m29 4v23L6 38m23-11 36 11" stroke="#4062d4" stroke-dasharray="3 3" />
+              </svg>
+              <div>
+                <b id="space-name"></b><small id="dimensions"></small><small id="weight-limit"></small>
+              </div>
+            </div>
+          </section>
+          <section class="card cargo">
+            <div class="row">
+              <h2>Items <span id="total"></span></h2>
+              <button class="text" id="import">Import CSV</button>
+            </div>
+            <div id="items"></div>
+            <button id="add" class="dashed">＋ Add item</button>
+          </section>
+        </aside>
+        <div class="right">
+          <section class="card visual">
+            <div class="stats">
+              <div><span>Pieces packed</span><strong id="fit"></strong><small id="score"></small></div>
+              <div>
+                <span>Space used</span><strong id="volume"></strong>
+                <div class="meter" id="meter"></div>
+              </div>
+              <div><span>Packed weight</span><strong id="weight"></strong><small id="mass"></small></div>
+            </div>
+            <div class="stage" id="stage">
+              <div class="tools">
+                <div id="views" class="group" role="group" aria-label="Camera">
+                  <button data-view="iso" aria-pressed="true">3D</button
+                  ><button data-view="top">Top</button><button data-view="front">Front</button>
+                </div>
+                <div class="spacer"></div>
+                <button id="labels" aria-pressed="true" title="Toggle step numbers">
+                  # <span>Numbers</span>
+                </button>
+                <button id="spread" aria-pressed="false" title="Separate the boxes">
+                  <svg><use href="#expand-icon" /></svg> Separate
+                </button>
+                <button id="reset-view" title="Reset camera" aria-label="Reset camera">
+                  <svg><use href="#fit-icon" /></svg>
+                </button>
+              </div>
+              <canvas
+                id="scene"
+                tabindex="0"
+                role="img"
+                aria-label="Interactive layout. Drag to rotate or use arrow keys."
+              ></canvas>
+              <div class="hint" id="view-tip">Drag to rotate · Select a box to inspect</div>
+            </div>
+            <div class="playback">
+              <button
+                id="play"
+                class="primary"
+                aria-label="Play packing order"
+                title="Play packing order"
+              >
+                ▶
+              </button>
+              <button id="prev" aria-label="Previous step">❮</button>
+              <input type="range" id="steps" aria-label="Packing step" min="0" step="1" />
+              <button id="next" aria-label="Next step">❯</button>
+              <output for="steps" id="step-count"></output>
+              <button id="speed" aria-label="Change playback speed">1×</button>
+            </div>
+            <div id="detail" hidden></div>
+          </section>
+          <section class="card reports">
+            <div class="tabs" role="group" aria-label="Analysis">
+              <button id="compare" aria-pressed="true">Compare spaces</button>
+              <button id="sequence" aria-pressed="false">Packing order</button>
+              <button id="outside" aria-pressed="false">Unpacked <span id="loss"></span></button>
+            </div>
+            <div id="report"></div>
+          </section>
+        </div>
+      </div>
+      <footer>
+        Estimates assume rectangular spaces and straight-down placement. Verify openings, clearance and
+        load limits before packing. <button class="text" id="read-more">Model details</button>
+      </footer>
+    </main>
+    <dialog id="modal" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button id="close" class="quiet" aria-label="Close">×</button>
+      </div>
+      <form id="editor">
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div id="actions"></div>
+      </form>
+    </dialog>
+    <input hidden type="file" id="upload" accept=".csv,.json" />
+    <noscript>Enable JavaScript to calculate and display a packing plan.</noscript>
+    <script src="engine.js"></script>
+    <script src="plans.js"></script>
+    <script src="scene.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
